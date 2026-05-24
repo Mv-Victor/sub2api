@@ -71,6 +71,14 @@ export interface CheckoutInfoResponse {
   stripe_publishable_key: string
 }
 
+/** Public, anonymous-safe payment data for homepage display */
+export interface PublicPaymentOverviewResponse {
+  payment_enabled: boolean
+  plans: SubscriptionPlan[]
+  balance_disabled: boolean
+  balance_recharge_multiplier: number
+}
+
 // ==================== Orders ====================
 
 export interface PaymentOrder {

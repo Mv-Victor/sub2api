@@ -195,6 +195,9 @@ type SystemSettings struct {
 	// Account quota notification
 	AccountQuotaNotifyEnabled bool
 	AccountQuotaNotifyEmails  []NotifyEmailEntry
+
+	// Chat UI feature toggle (opt-in, default disabled)
+	ChatEnabled bool
 }
 
 type DefaultSubscriptionSetting struct {
@@ -264,6 +267,9 @@ type PublicSettings struct {
 
 	// 风控中心功能开关
 	RiskControlEnabled bool `json:"risk_control_enabled"`
+
+	// Chat UI feature toggle (opt-in, default disabled)
+	ChatEnabled bool `json:"chat_enabled"`
 }
 
 type LoginAgreementDocument struct {

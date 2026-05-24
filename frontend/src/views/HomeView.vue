@@ -323,31 +323,16 @@
               >{{ t('home.providers.supported') }}</span
             >
           </div>
-          <!-- Gemini - Supported -->
+          <!-- GPT Image - Supported -->
           <div
             class="flex items-center gap-2 rounded-xl border border-primary-200 bg-white/60 px-5 py-3 ring-1 ring-primary-500/20 backdrop-blur-sm dark:border-primary-800 dark:bg-dark-800/60"
           >
             <div
-              class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-blue-600"
+              class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-violet-600"
             >
-              <span class="text-xs font-bold text-white">G</span>
+              <span class="text-xs font-bold text-white">I</span>
             </div>
-            <span class="text-sm font-medium text-gray-700 dark:text-dark-200">{{ t('home.providers.gemini') }}</span>
-            <span
-              class="rounded bg-primary-100 px-1.5 py-0.5 text-[10px] font-medium text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
-              >{{ t('home.providers.supported') }}</span
-            >
-          </div>
-          <!-- Antigravity - Supported -->
-          <div
-            class="flex items-center gap-2 rounded-xl border border-primary-200 bg-white/60 px-5 py-3 ring-1 ring-primary-500/20 backdrop-blur-sm dark:border-primary-800 dark:bg-dark-800/60"
-          >
-            <div
-              class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-pink-600"
-            >
-              <span class="text-xs font-bold text-white">A</span>
-            </div>
-            <span class="text-sm font-medium text-gray-700 dark:text-dark-200">{{ t('home.providers.antigravity') }}</span>
+            <span class="text-sm font-medium text-gray-700 dark:text-dark-200">{{ t('home.providers.gptImage') }}</span>
             <span
               class="rounded bg-primary-100 px-1.5 py-0.5 text-[10px] font-medium text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
               >{{ t('home.providers.supported') }}</span
@@ -369,6 +354,98 @@
             >
           </div>
         </div>
+
+        <!-- Pricing Overview -->
+        <section
+          v-if="showPricingOverview"
+          class="mb-16 rounded-2xl border border-gray-200/60 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-dark-700/60 dark:bg-dark-800/70 md:p-8"
+        >
+          <div class="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h2 class="mb-2 text-2xl font-bold text-gray-900 dark:text-white">
+                {{ t('home.pricing.title') }}
+              </h2>
+              <p class="text-sm text-gray-600 dark:text-dark-400">
+                {{ t('home.pricing.description') }}
+              </p>
+            </div>
+            <div v-if="showRechargeRate" class="rounded-xl bg-primary-50 px-4 py-3 text-right dark:bg-primary-900/20">
+              <p class="text-xs font-medium text-primary-600 dark:text-primary-300">
+                {{ t('home.pricing.rechargeRateLabel') }}
+              </p>
+              <p class="text-xl font-extrabold text-primary-700 dark:text-primary-200">
+                {{ t('home.pricing.rechargeRateValue', { usd: rechargeRateDisplay }) }}
+              </p>
+            </div>
+          </div>
+
+          <div class="mb-6 grid gap-3 md:grid-cols-3">
+            <div
+              v-for="advantage in pricingAdvantages"
+              :key="advantage.key"
+              class="rounded-xl border border-gray-100 bg-white/80 px-4 py-3 dark:border-dark-700 dark:bg-dark-900/50"
+            >
+              <div class="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-gray-900 text-white dark:bg-white dark:text-gray-900">
+                <Icon v-if="advantage.icon === 'shield'" name="shield" size="sm" />
+                <Icon v-else-if="advantage.icon === 'chart'" name="chart" size="sm" />
+                <Icon v-else name="book" size="sm" />
+              </div>
+              <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ advantage.title }}</h3>
+              <p class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-dark-400">{{ advantage.desc }}</p>
+            </div>
+          </div>
+
+          <div v-if="publicPlans.length > 0" :class="homePlanGridClass">
+            <div
+              v-for="plan in publicPlans"
+              :key="plan.id"
+              class="flex min-h-[220px] flex-col rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900"
+            >
+              <div class="mb-3 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="truncate text-base font-bold text-gray-900 dark:text-white">{{ plan.name }}</h3>
+                  <p v-if="plan.description" class="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-500 dark:text-dark-400">
+                    {{ plan.description }}
+                  </p>
+                </div>
+                <div class="shrink-0 text-right">
+                  <div class="flex items-baseline justify-end gap-1">
+                    <span class="text-xs text-gray-400">¥</span>
+                    <span class="text-2xl font-extrabold text-gray-900 dark:text-white">{{ formatPrice(plan.price) }}</span>
+                  </div>
+                  <span class="text-[11px] text-gray-400 dark:text-dark-500">/ {{ planValidityText(plan) }}</span>
+                </div>
+              </div>
+
+              <div class="mb-3 grid grid-cols-2 gap-2 text-xs">
+                <div class="rounded-lg bg-gray-50 px-3 py-2 dark:bg-dark-800">
+                  <span class="block text-gray-400 dark:text-dark-500">{{ t('payment.planCard.rate') }}</span>
+                  <span class="font-semibold text-gray-700 dark:text-gray-200">{{ planRateText(plan) }}</span>
+                </div>
+                <div class="rounded-lg bg-gray-50 px-3 py-2 dark:bg-dark-800">
+                  <span class="block text-gray-400 dark:text-dark-500">{{ t('payment.planCard.quota') }}</span>
+                  <span class="font-semibold text-gray-700 dark:text-gray-200">{{ planQuotaText(plan) }}</span>
+                </div>
+              </div>
+
+              <div v-if="plan.features.length > 0" class="mb-4 space-y-1.5">
+                <div v-for="feature in plan.features.slice(0, 3)" :key="feature" class="flex items-start gap-1.5">
+                  <Icon name="check" size="xs" class="mt-0.5 text-primary-500" />
+                  <span class="text-xs text-gray-600 dark:text-gray-300">{{ feature }}</span>
+                </div>
+              </div>
+
+              <div class="mt-auto">
+                <router-link
+                  :to="isAuthenticated ? '/purchase?tab=subscription' : '/login'"
+                  class="btn btn-secondary w-full justify-center"
+                >
+                  {{ isAuthenticated ? t('home.pricing.viewPlan') : t('home.pricing.loginToBuy') }}
+                </router-link>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -410,6 +487,8 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import Icon from '@/components/icons/Icon.vue'
+import { paymentAPI } from '@/api/payment'
+import type { SubscriptionPlan } from '@/types/payment'
 
 const { t } = useI18n()
 
@@ -422,6 +501,7 @@ const siteLogo = computed(() => appStore.cachedPublicSettings?.site_logo || appS
 const siteSubtitle = computed(() => appStore.cachedPublicSettings?.site_subtitle || 'AI API Gateway Platform')
 const docUrl = computed(() => appStore.cachedPublicSettings?.doc_url || appStore.docUrl || '')
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
+const paymentEnabled = computed(() => appStore.cachedPublicSettings?.payment_enabled ?? false)
 
 // Check if homeContent is a URL (for iframe display)
 const isHomeContentUrl = computed(() => {
@@ -447,6 +527,97 @@ const userInitial = computed(() => {
 
 // Current year for footer
 const currentYear = computed(() => new Date().getFullYear())
+
+const publicPaymentLoaded = ref(false)
+const publicPaymentEnabled = ref(false)
+const publicBalanceDisabled = ref(false)
+const publicRechargeMultiplier = ref(1)
+const publicPlans = ref<SubscriptionPlan[]>([])
+const showRechargeRate = computed(() => publicPaymentEnabled.value && !publicBalanceDisabled.value && publicRechargeMultiplier.value > 0)
+const showPricingOverview = computed(() =>
+  publicPaymentLoaded.value &&
+  publicPaymentEnabled.value &&
+  (showRechargeRate.value || publicPlans.value.length > 0)
+)
+const rechargeRateDisplay = computed(() => Number(publicRechargeMultiplier.value.toPrecision(10)))
+const homePlanGridClass = computed(() => {
+  const n = publicPlans.value.length
+  if (n <= 2) return 'grid grid-cols-1 gap-4 md:grid-cols-2'
+  return 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'
+})
+
+const pricingAdvantages = computed(() => [
+  {
+    key: 'cheapStable',
+    icon: 'shield' as const,
+    title: t('home.pricing.advantages.cheapStable.title'),
+    desc: t('home.pricing.advantages.cheapStable.desc'),
+  },
+  {
+    key: 'monthlyAllUsage',
+    icon: 'chart' as const,
+    title: t('home.pricing.advantages.monthlyAllUsage.title'),
+    desc: t('home.pricing.advantages.monthlyAllUsage.desc'),
+  },
+  {
+    key: 'invoice',
+    icon: 'book' as const,
+    title: t('home.pricing.advantages.invoice.title'),
+    desc: t('home.pricing.advantages.invoice.desc'),
+  },
+])
+
+function normalizePlan(plan: SubscriptionPlan): SubscriptionPlan {
+  const rawFeatures = plan.features as unknown
+  return {
+    ...plan,
+    features: Array.isArray(rawFeatures)
+      ? rawFeatures
+      : String(rawFeatures || '').split('\n').map(s => s.trim()).filter(Boolean),
+  }
+}
+
+function formatPrice(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2)
+}
+
+function planValidityText(plan: SubscriptionPlan): string {
+  const unit = plan.validity_unit || 'day'
+  if (unit === 'month') return t('payment.perMonth')
+  if (unit === 'year') return t('payment.perYear')
+  return `${plan.validity_days}${t('payment.days')}`
+}
+
+function planRateText(plan: SubscriptionPlan): string {
+  const rate = plan.rate_multiplier ?? 1
+  return `×${Number(rate.toPrecision(10))}`
+}
+
+function planQuotaText(plan: SubscriptionPlan): string {
+  if (plan.monthly_limit_usd != null) return `$${plan.monthly_limit_usd}/${t('payment.perMonth')}`
+  if (plan.weekly_limit_usd != null) return `$${plan.weekly_limit_usd}/${t('payment.planCard.weeklyLimit')}`
+  if (plan.daily_limit_usd != null) return `$${plan.daily_limit_usd}/${t('payment.planCard.dailyLimit')}`
+  return t('payment.planCard.unlimited')
+}
+
+async function loadPublicPaymentOverview() {
+  if (!paymentEnabled.value) return
+  try {
+    const res = await paymentAPI.getPublicOverview()
+    publicPaymentEnabled.value = !!res.data.payment_enabled
+    publicBalanceDisabled.value = !!res.data.balance_disabled
+    publicRechargeMultiplier.value = res.data.balance_recharge_multiplier > 0
+      ? res.data.balance_recharge_multiplier
+      : 1
+    publicPlans.value = (res.data.plans || []).map(normalizePlan)
+  } catch (error) {
+    console.debug('[home] Public payment overview unavailable:', error)
+    publicPaymentEnabled.value = false
+    publicPlans.value = []
+  } finally {
+    publicPaymentLoaded.value = true
+  }
+}
 
 // Toggle theme
 function toggleTheme() {
@@ -475,7 +646,9 @@ onMounted(() => {
 
   // Ensure public settings are loaded (will use cache if already loaded from injected config)
   if (!appStore.publicSettingsLoaded) {
-    appStore.fetchPublicSettings()
+    appStore.fetchPublicSettings().then(() => loadPublicPaymentOverview())
+  } else {
+    loadPublicPaymentOverview()
   }
 })
 </script>

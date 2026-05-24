@@ -12,7 +12,7 @@ export default {
     goToDashboard: '进入控制台',
     // 新增：面向用户的价值主张
     heroSubtitle: '一个密钥，畅用多个 AI 模型',
-    heroDescription: '无需管理多个订阅账号，一站式接入 Claude、GPT、Gemini 等主流 AI 服务',
+    heroDescription: '无需管理多个订阅账号，一站式接入 Claude、GPT 与 gpt-image-gen 图像服务',
     tags: {
       subscriptionToApi: '订阅转 API',
       stickySession: '会话保持',
@@ -95,9 +95,30 @@ export default {
       supported: '已支持',
       soon: '即将推出',
       claude: 'Claude',
-      gemini: 'Gemini',
-      antigravity: 'Antigravity',
+      gptImage: 'gpt-image-gen',
       more: '更多'
+    },
+    pricing: {
+      title: '充值与订阅套餐',
+      description: '公开展示当前有效套餐；如暂无套餐或支付未开放，首页会自动隐藏此区域。',
+      rechargeRateLabel: '余额充值汇率',
+      rechargeRateValue: '1 元 = {usd} 刀',
+      viewPlan: '查看并订阅',
+      loginToBuy: '登录购买',
+      advantages: {
+        cheapStable: {
+          title: '便宜稳定',
+          desc: '低成本接入常用模型，稳定调度上游资源。'
+        },
+        monthlyAllUsage: {
+          title: '月卡覆盖所有用量',
+          desc: '月卡适用于套餐内所有有效用量，不用拆分购买。'
+        },
+        invoice: {
+          title: '支持企业开票',
+          desc: '企业采购可配合开票和对账，团队使用更省心。'
+        }
+      }
     },
     // CTA 区块
     cta: {
@@ -383,6 +404,7 @@ export default {
     channelMonitor: '渠道监控',
     channelStatus: '渠道状态',
     riskControl: '风控中心',
+    chat: '对话',
   },
 
   // Auth
@@ -5337,6 +5359,12 @@ export default {
             clearHint: '留空提交将清除所选用户的专属比例。',
           },
         },
+        chat: {
+          title: '内置对话功能',
+          description: '为登录用户提供类 GPT 的对话界面，支持文本、图片上传和图片生成。默认关闭。',
+          enabled: '启用对话功能',
+          enabledHint: '开启后用户侧边栏显示"对话"入口，关闭后隐藏并返回 403。',
+        },
       },
       emailTabDisabledTitle: '邮箱验证未启用',
       emailTabDisabledHint: '请在「安全与认证」选项卡中启用邮箱验证后，再配置 SMTP 设置。',
@@ -6902,5 +6930,36 @@ export default {
       },
     },
   },
+
+  // ==================== Chat UI ====================
+  chat: {
+    title: '对话',
+    description: '基于你的 API 密钥与 AI 对话，支持图片上传和图片生成',
+    sessions: '会话列表',
+    newChat: '新建对话',
+    noSessions: '暂无对话，点击上方按钮开始',
+    emptyHint: '从下方输入框开始你的对话',
+    inputPlaceholder: '输入消息…（Enter 发送，Shift+Enter 换行）',
+    enterHint: '↵ 发送 · Shift+↵ 换行',
+    send: '发送',
+    stop: '停止',
+    attachImage: '上传图片',
+    generateImage: '生成图片（发送 prompt 生成）',
+    clearMessages: '清空消息',
+    model: '模型',
+    apiKey: 'API 密钥',
+    selectKey: '请选择密钥',
+    noApiKey: '请先在"密钥管理"页面创建 API 密钥',
+    disabledTitle: '对话功能未启用',
+    disabledHint: '管理员尚未开启对话功能，请联系管理员。',
+    renameSession: '重命名会话',
+    newTitle: '新标题',
+    deleteConfirm: '确定删除这个会话？此操作不可撤销。',
+    streamError: '请求出错：',
+    imageFetchError: '图片生成失败：',
+  },
+
+  // ==================== Admin Settings: Chat ====================
+  // (keys used in SettingsView.vue admin.settings.features.chat.*)
 
 }

@@ -142,8 +142,8 @@ const rateDisplay = computed(() => {
 
 const MODEL_SCOPE_LABELS: Record<string, string> = {
   claude: 'Claude',
-  gemini_text: 'Gemini',
-  gemini_image: 'Imagen',
+  gemini_text: 'GPT',
+  gemini_image: 'gpt-image-gen',
 }
 
 const modelScopeLabels = computed(() => {

@@ -118,5 +118,19 @@ func RegisterUserRoutes(
 			monitors.GET("", h.ChannelMonitor.List)
 			monitors.GET("/:id/status", h.ChannelMonitor.GetStatus)
 		}
+
+		// Chat UI — 会话历史 CRUD（实际 AI 推理由前端直接打 /v1/chat/completions）
+		chatSessions := authenticated.Group("/user/chat/sessions")
+		{
+			chatSessions.GET("", h.Chat.ListSessions)
+			chatSessions.POST("", h.Chat.CreateSession)
+			chatSessions.PATCH("/:id", h.Chat.UpdateSession)
+			chatSessions.DELETE("/:id", h.Chat.DeleteSession)
+
+			// Messages within a session
+			chatSessions.GET("/:id/messages", h.Chat.ListMessages)
+			chatSessions.POST("/:id/messages", h.Chat.AppendMessages)
+			chatSessions.DELETE("/:id/messages", h.Chat.ClearMessages)
+		}
 	}
 }

@@ -12,7 +12,7 @@ export default {
     goToDashboard: 'Go to Dashboard',
     // User-focused value proposition
     heroSubtitle: 'One Key, All AI Models',
-    heroDescription: 'No need to manage multiple subscriptions. Access Claude, GPT, Gemini and more with a single API key',
+    heroDescription: 'No need to manage multiple subscriptions. Access Claude, GPT, and gpt-image-gen with a single API key',
     tags: {
       subscriptionToApi: 'Subscription to API',
       stickySession: 'Session Persistence',
@@ -95,9 +95,30 @@ export default {
       supported: 'Supported',
       soon: 'Soon',
       claude: 'Claude',
-      gemini: 'Gemini',
-      antigravity: 'Antigravity',
+      gptImage: 'gpt-image-gen',
       more: 'More'
+    },
+    pricing: {
+      title: 'Top-Up & Subscription Plans',
+      description: 'Shows currently active plans when available; this section hides automatically when plans cannot be loaded.',
+      rechargeRateLabel: 'Balance top-up rate',
+      rechargeRateValue: '1 CNY = {usd} USD',
+      viewPlan: 'View and Subscribe',
+      loginToBuy: 'Log in to Buy',
+      advantages: {
+        cheapStable: {
+          title: 'Affordable and Stable',
+          desc: 'Use common models at lower cost with stable upstream routing.'
+        },
+        monthlyAllUsage: {
+          title: 'Monthly Pass Covers Usage',
+          desc: 'Monthly plans apply across all eligible usage in the plan.'
+        },
+        invoice: {
+          title: 'Business Invoicing',
+          desc: 'Enterprise purchases support invoicing and reconciliation.'
+        }
+      }
     },
     // CTA section
     cta: {
@@ -383,6 +404,7 @@ export default {
     channelMonitor: 'Channel Monitor',
     channelStatus: 'Channel Status',
     riskControl: 'Risk Control',
+    chat: 'Chat',
   },
 
   // Auth
@@ -5174,6 +5196,12 @@ export default {
             clearHint: 'Submitting empty will clear the exclusive rate for selected users.',
           },
         },
+        chat: {
+          title: 'Built-in Chat UI',
+          description: 'Provides a GPT-like chat interface for logged-in users. Supports text, image upload, and image generation. Disabled by default.',
+          enabled: 'Enable Chat UI',
+          enabledHint: 'When enabled, a "Chat" menu item appears in the user sidebar. When disabled, the menu is hidden and the API returns 403.',
+        },
       },
       emailTabDisabledTitle: 'Email Verification Not Enabled',
       emailTabDisabledHint: 'Enable email verification in the Security tab to configure SMTP settings.',
@@ -6718,5 +6746,36 @@ export default {
       },
     },
   },
+
+  // ==================== Chat UI ====================
+  chat: {
+    title: 'Chat',
+    description: 'Chat with AI using your API keys. Supports image upload and image generation.',
+    sessions: 'Conversations',
+    newChat: 'New Chat',
+    noSessions: 'No conversations yet. Click the button above to start.',
+    emptyHint: 'Start typing below to begin a conversation.',
+    inputPlaceholder: 'Type a message… (Enter to send, Shift+Enter for new line)',
+    enterHint: '↵ Send · Shift+↵ New line',
+    send: 'Send',
+    stop: 'Stop',
+    attachImage: 'Attach image',
+    generateImage: 'Generate image (send a prompt)',
+    clearMessages: 'Clear messages',
+    model: 'Model',
+    apiKey: 'API Key',
+    selectKey: 'Select a key',
+    noApiKey: 'Please create an API key first on the "Keys" page.',
+    disabledTitle: 'Chat is not enabled',
+    disabledHint: 'The administrator has not enabled the chat feature. Please contact your admin.',
+    renameSession: 'Rename conversation',
+    newTitle: 'New title',
+    deleteConfirm: 'Delete this conversation? This action cannot be undone.',
+    streamError: 'Request error: ',
+    imageFetchError: 'Image generation failed: ',
+  },
+
+  // ==================== Admin Settings: Chat ====================
+  // (keys used in SettingsView.vue admin.settings.features.chat.*)
 
 }

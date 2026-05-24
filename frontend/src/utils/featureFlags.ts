@@ -119,6 +119,11 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Affiliate',
   }),
+  chat: defineFlag({
+    key: 'chat_enabled',
+    mode: 'opt-in',
+    label: 'Chat UI',
+  }),
 } as const
 
 export type RegisteredFeatureFlag = keyof typeof FeatureFlags

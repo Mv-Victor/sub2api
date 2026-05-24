@@ -144,6 +144,60 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 	})
 }
 
+// GetPublicOverview returns payment marketing data safe for anonymous homepage display.
+// GET /api/v1/payment/public/overview
+func (h *PaymentHandler) GetPublicOverview(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	cfg, err := h.configService.GetPaymentConfig(ctx)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if !cfg.Enabled {
+		response.Success(c, publicPaymentOverviewResponse{
+			PaymentEnabled:            false,
+			BalanceDisabled:           cfg.BalanceDisabled,
+			BalanceRechargeMultiplier: cfg.BalanceRechargeMultiplier,
+			Plans:                     []checkoutPlan{},
+		})
+		return
+	}
+
+	plans, err := h.configService.ListPlansForSale(ctx)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	groupInfo := h.configService.GetGroupInfoMap(ctx, plans)
+	planList := make([]checkoutPlan, 0, len(plans))
+	for _, p := range plans {
+		gi := groupInfo[p.GroupID]
+		planList = append(planList, checkoutPlan{
+			ID: int64(p.ID), GroupID: p.GroupID,
+			GroupPlatform: gi.Platform, GroupName: gi.Name,
+			RateMultiplier: gi.RateMultiplier, DailyLimitUSD: gi.DailyLimitUSD,
+			WeeklyLimitUSD: gi.WeeklyLimitUSD, MonthlyLimitUSD: gi.MonthlyLimitUSD,
+			ModelScopes:   gi.ModelScopes,
+			Name:          p.Name,
+			Description:   p.Description,
+			Price:         p.Price,
+			OriginalPrice: p.OriginalPrice,
+			ValidityDays:  p.ValidityDays,
+			ValidityUnit:  p.ValidityUnit,
+			Features:      parseFeatures(p.Features),
+			ProductName:   p.ProductName,
+		})
+	}
+
+	response.Success(c, publicPaymentOverviewResponse{
+		PaymentEnabled:            cfg.Enabled,
+		BalanceDisabled:           cfg.BalanceDisabled,
+		BalanceRechargeMultiplier: cfg.BalanceRechargeMultiplier,
+		Plans:                     planList,
+	})
+}
+
 type checkoutInfoResponse struct {
 	Methods                   map[string]service.MethodLimits `json:"methods"`
 	GlobalMin                 float64                         `json:"global_min"`
@@ -155,6 +209,13 @@ type checkoutInfoResponse struct {
 	HelpText                  string                          `json:"help_text"`
 	HelpImageURL              string                          `json:"help_image_url"`
 	StripePublishableKey      string                          `json:"stripe_publishable_key"`
+}
+
+type publicPaymentOverviewResponse struct {
+	PaymentEnabled            bool           `json:"payment_enabled"`
+	BalanceDisabled           bool           `json:"balance_disabled"`
+	BalanceRechargeMultiplier float64        `json:"balance_recharge_multiplier"`
+	Plans                     []checkoutPlan `json:"plans"`
 }
 
 type checkoutPlan struct {

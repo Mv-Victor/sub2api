@@ -10,6 +10,7 @@ import type {
   PaymentChannel,
   MethodLimitsResponse,
   CheckoutInfoResponse,
+  PublicPaymentOverviewResponse,
   CreateOrderRequest,
   CreateOrderResult,
   PaymentOrder
@@ -35,6 +36,11 @@ export const paymentAPI = {
   /** Get all checkout page data in a single call */
   getCheckoutInfo() {
     return apiClient.get<CheckoutInfoResponse>('/payment/checkout-info')
+  },
+
+  /** Get anonymous-safe payment overview for homepage */
+  getPublicOverview() {
+    return apiClient.get<PublicPaymentOverviewResponse>('/payment/public/overview')
   },
 
   /** Get payment method limits and fee rates */

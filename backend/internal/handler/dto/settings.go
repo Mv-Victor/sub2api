@@ -223,6 +223,9 @@ type SystemSettings struct {
 
 	// OpenAI fast/flex policy
 	OpenAIFastPolicySettings *OpenAIFastPolicySettings `json:"openai_fast_policy_settings,omitempty"`
+
+	// Chat UI feature switch (opt-in, default disabled)
+	ChatEnabled bool `json:"chat_enabled"`
 }
 
 type DefaultSubscriptionSetting struct {
@@ -286,6 +289,9 @@ type PublicSettings struct {
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 
 	RiskControlEnabled bool `json:"risk_control_enabled"`
+
+	// Chat UI feature switch (opt-in, default disabled)
+	ChatEnabled bool `json:"chat_enabled"`
 }
 
 type LoginAgreementDocument struct {

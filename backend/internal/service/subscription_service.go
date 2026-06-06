@@ -37,7 +37,29 @@ var (
 	ErrMonthlyLimitExceeded       = infraerrors.TooManyRequests("MONTHLY_LIMIT_EXCEEDED", "monthly usage limit exceeded")
 	ErrSubscriptionNilInput       = infraerrors.BadRequest("SUBSCRIPTION_NIL_INPUT", "subscription input cannot be nil")
 	ErrAdjustWouldExpire          = infraerrors.BadRequest("ADJUST_WOULD_EXPIRE", "adjustment would result in expired subscription (remaining days must be > 0)")
+	ErrQuotaRefreshDisabled       = infraerrors.Forbidden("SUBSCRIPTION_QUOTA_REFRESH_DISABLED", "subscription quota refresh is disabled")
+	ErrQuotaRefreshInvalidWindow  = infraerrors.BadRequest("SUBSCRIPTION_QUOTA_REFRESH_INVALID_WINDOW", "invalid quota refresh window")
+	ErrQuotaRefreshNoLimit        = infraerrors.BadRequest("SUBSCRIPTION_QUOTA_REFRESH_NO_LIMIT", "subscription has no limit for this window")
+	ErrQuotaRefreshInactiveWindow = infraerrors.BadRequest("SUBSCRIPTION_QUOTA_REFRESH_INACTIVE_WINDOW", "quota window is not active")
+	ErrQuotaRefreshNotEligible    = infraerrors.BadRequest("SUBSCRIPTION_QUOTA_REFRESH_NOT_ELIGIBLE", "quota usage has not reached the refresh threshold")
+	ErrQuotaRefreshWouldExpire    = infraerrors.BadRequest("SUBSCRIPTION_QUOTA_REFRESH_WOULD_EXPIRE", "remaining subscription validity is not enough for this refresh")
 )
+
+const (
+	SubscriptionQuotaWindowDaily   = "daily"
+	SubscriptionQuotaWindowWeekly  = "weekly"
+	SubscriptionQuotaWindowMonthly = "monthly"
+)
+
+type SubscriptionQuotaRefreshResult struct {
+	Subscription      *UserSubscription `json:"subscription"`
+	Window            string            `json:"window"`
+	ThresholdPercent  float64           `json:"threshold_percent"`
+	DeductedDays      float64           `json:"deducted_days"`
+	DeductedSeconds   int64             `json:"deducted_seconds"`
+	PreviousExpiresAt time.Time         `json:"previous_expires_at"`
+	ExpiresAt         time.Time         `json:"expires_at"`
+}
 
 // SubscriptionService 订阅服务
 type SubscriptionService struct {
@@ -788,6 +810,163 @@ func (s *SubscriptionService) AdminResetQuota(ctx context.Context, subscriptionI
 	}
 	// Return the refreshed subscription from DB
 	return s.userSubRepo.GetByID(ctx, subscriptionID)
+}
+
+func normalizeQuotaRefreshWindow(window string) string {
+	switch strings.ToLower(strings.TrimSpace(window)) {
+	case SubscriptionQuotaWindowDaily:
+		return SubscriptionQuotaWindowDaily
+	case SubscriptionQuotaWindowWeekly:
+		return SubscriptionQuotaWindowWeekly
+	case SubscriptionQuotaWindowMonthly:
+		return SubscriptionQuotaWindowMonthly
+	default:
+		return ""
+	}
+}
+
+type quotaRefreshWindowState struct {
+	window     string
+	periodDays float64
+	limit      float64
+	used       float64
+	start      *time.Time
+	resetAt    *time.Time
+}
+
+func quotaRefreshWindowFor(sub *UserSubscription, group *Group, window string) (*quotaRefreshWindowState, error) {
+	state := &quotaRefreshWindowState{window: window}
+	switch window {
+	case SubscriptionQuotaWindowDaily:
+		if !group.HasDailyLimit() {
+			return nil, ErrQuotaRefreshNoLimit
+		}
+		state.periodDays = 1
+		state.limit = *group.DailyLimitUSD
+		state.used = sub.DailyUsageUSD
+		state.start = sub.DailyWindowStart
+		state.resetAt = sub.DailyResetTime()
+	case SubscriptionQuotaWindowWeekly:
+		if !group.HasWeeklyLimit() {
+			return nil, ErrQuotaRefreshNoLimit
+		}
+		state.periodDays = 7
+		state.limit = *group.WeeklyLimitUSD
+		state.used = sub.WeeklyUsageUSD
+		state.start = sub.WeeklyWindowStart
+		state.resetAt = sub.WeeklyResetTime()
+	case SubscriptionQuotaWindowMonthly:
+		if !group.HasMonthlyLimit() {
+			return nil, ErrQuotaRefreshNoLimit
+		}
+		state.periodDays = 30
+		state.limit = *group.MonthlyLimitUSD
+		state.used = sub.MonthlyUsageUSD
+		state.start = sub.MonthlyWindowStart
+		state.resetAt = sub.MonthlyResetTime()
+	default:
+		return nil, ErrQuotaRefreshInvalidWindow
+	}
+	if state.start == nil || state.resetAt == nil {
+		return nil, ErrQuotaRefreshInactiveWindow
+	}
+	return state, nil
+}
+
+func (s *SubscriptionService) RefreshUserQuota(ctx context.Context, userID, subscriptionID int64, window string, cfg SubscriptionQuotaRefreshRuntime) (*SubscriptionQuotaRefreshResult, error) {
+	cfg = NormalizeSubscriptionQuotaRefreshRuntime(cfg)
+	if !cfg.Enabled {
+		return nil, ErrQuotaRefreshDisabled
+	}
+	normalizedWindow := normalizeQuotaRefreshWindow(window)
+	if normalizedWindow == "" {
+		return nil, ErrQuotaRefreshInvalidWindow
+	}
+
+	sub, err := s.userSubRepo.GetByID(ctx, subscriptionID)
+	if err != nil {
+		return nil, ErrSubscriptionNotFound
+	}
+	if sub.UserID != userID {
+		return nil, ErrSubscriptionNotFound
+	}
+	if err := s.ValidateSubscription(ctx, sub); err != nil {
+		return nil, err
+	}
+
+	group := sub.Group
+	if group == nil {
+		group, err = s.groupRepo.GetByID(ctx, sub.GroupID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if group == nil || !group.IsSubscriptionType() {
+		return nil, ErrGroupNotSubscriptionType
+	}
+
+	state, err := quotaRefreshWindowFor(sub, group, normalizedWindow)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	if !now.Before(*state.resetAt) {
+		return nil, ErrQuotaRefreshNotEligible
+	}
+	if state.limit <= 0 || state.used/state.limit*100+1e-9 < cfg.ThresholdPercent {
+		return nil, ErrQuotaRefreshNotEligible
+	}
+
+	deductedDays := state.periodDays * cfg.DeductMultiplier
+	deductedDuration := time.Duration(deductedDays * float64(24*time.Hour))
+	if deductedDuration <= 0 {
+		return nil, ErrQuotaRefreshWouldExpire
+	}
+	newExpiresAt := sub.ExpiresAt.Add(-deductedDuration)
+	if !newExpiresAt.After(now) {
+		return nil, ErrQuotaRefreshWouldExpire
+	}
+	windowStart := startOfDay(now)
+	previousExpiresAt := sub.ExpiresAt
+	if err := s.withSubscriptionUpdateTx(ctx, func(txCtx context.Context) error {
+		if err := s.userSubRepo.ExtendExpiry(txCtx, sub.ID, newExpiresAt); err != nil {
+			return err
+		}
+		switch normalizedWindow {
+		case SubscriptionQuotaWindowDaily:
+			return s.userSubRepo.ResetDailyUsage(txCtx, sub.ID, windowStart)
+		case SubscriptionQuotaWindowWeekly:
+			return s.userSubRepo.ResetWeeklyUsage(txCtx, sub.ID, windowStart)
+		case SubscriptionQuotaWindowMonthly:
+			return s.userSubRepo.ResetMonthlyUsage(txCtx, sub.ID, windowStart)
+		default:
+			return ErrQuotaRefreshInvalidWindow
+		}
+	}); err != nil {
+		return nil, err
+	}
+
+	s.InvalidateSubCache(sub.UserID, sub.GroupID)
+	if s.subCacheL1 != nil {
+		s.subCacheL1.Wait()
+	}
+	if s.billingCacheService != nil {
+		_ = s.billingCacheService.InvalidateSubscription(ctx, sub.UserID, sub.GroupID)
+	}
+
+	refreshed, err := s.userSubRepo.GetByID(ctx, sub.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &SubscriptionQuotaRefreshResult{
+		Subscription:      refreshed,
+		Window:            normalizedWindow,
+		ThresholdPercent:  cfg.ThresholdPercent,
+		DeductedDays:      deductedDays,
+		DeductedSeconds:   int64(deductedDuration.Seconds()),
+		PreviousExpiresAt: previousExpiresAt,
+		ExpiresAt:         newExpiresAt,
+	}, nil
 }
 
 // CheckAndResetWindows 检查并重置过期的窗口

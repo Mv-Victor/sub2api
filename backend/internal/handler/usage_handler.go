@@ -386,6 +386,94 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	response.Success(c, stats)
 }
 
+// Leaderboard handles the user-facing usage leaderboard.
+// GET /api/v1/usage/leaderboard
+func (h *UsageHandler) Leaderboard(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	if h.settingService == nil {
+		response.Forbidden(c, "Usage leaderboard is disabled")
+		return
+	}
+	settings, err := h.settingService.GetPublicSettings(c.Request.Context())
+	if err != nil || settings == nil || !settings.UserLeaderboardEnabled {
+		response.Forbidden(c, "Usage leaderboard is disabled")
+		return
+	}
+
+	startTime, endTime, startDate, endDate, ok := parseLeaderboardTimeRange(c)
+	if !ok {
+		return
+	}
+	limit := 10
+	if rawLimit := strings.TrimSpace(c.Query("limit")); rawLimit != "" {
+		parsed, err := strconv.Atoi(rawLimit)
+		if err != nil || parsed <= 0 {
+			response.BadRequest(c, "Invalid limit")
+			return
+		}
+		limit = parsed
+	}
+	sortBy := service.NormalizeUserLeaderboardSort(c.DefaultQuery("sort_by", "tokens"))
+
+	result, err := h.usageService.GetUserLeaderboard(c.Request.Context(), subject.UserID, startTime, endTime, sortBy, limit)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	result.StartDate = startDate
+	result.EndDate = endDate
+	response.Success(c, result)
+}
+
+func parseLeaderboardTimeRange(c *gin.Context) (time.Time, time.Time, string, string, bool) {
+	userTZ := c.Query("timezone")
+	now := timezone.NowInUserLocation(userTZ)
+	startDateStr := strings.TrimSpace(c.Query("start_date"))
+	endDateStr := strings.TrimSpace(c.Query("end_date"))
+	if startDateStr != "" || endDateStr != "" {
+		if startDateStr == "" || endDateStr == "" {
+			response.BadRequest(c, "start_date and end_date must be provided together")
+			return time.Time{}, time.Time{}, "", "", false
+		}
+		startTime, err := timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
+		if err != nil {
+			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD")
+			return time.Time{}, time.Time{}, "", "", false
+		}
+		endDay, err := timezone.ParseInUserLocation("2006-01-02", endDateStr, userTZ)
+		if err != nil {
+			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD")
+			return time.Time{}, time.Time{}, "", "", false
+		}
+		if endDay.Before(startTime) {
+			response.BadRequest(c, "end_date must be greater than or equal to start_date")
+			return time.Time{}, time.Time{}, "", "", false
+		}
+		endTime := endDay.AddDate(0, 0, 1)
+		return startTime, endTime, startTime.Format("2006-01-02"), endDay.Format("2006-01-02"), true
+	}
+
+	period := c.DefaultQuery("period", "today")
+	var startTime time.Time
+	switch period {
+	case "today":
+		startTime = timezone.StartOfDayInUserLocation(now, userTZ)
+	case "week":
+		startTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, -6), userTZ)
+	case "month":
+		startTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, -29), userTZ)
+	default:
+		response.BadRequest(c, "Invalid period, use today, week, month or custom dates")
+		return time.Time{}, time.Time{}, "", "", false
+	}
+	endDay := timezone.StartOfDayInUserLocation(now, userTZ)
+	return startTime, now, startTime.Format("2006-01-02"), endDay.Format("2006-01-02"), true
+}
+
 // parseUserTimeRange parses start_date, end_date query parameters for user dashboard
 // Uses user's timezone if provided, otherwise falls back to server timezone
 func parseUserTimeRange(c *gin.Context) (time.Time, time.Time) {

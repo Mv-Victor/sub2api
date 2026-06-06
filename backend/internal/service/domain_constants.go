@@ -134,6 +134,7 @@ const (
 	SettingKeyAffiliateRebateFreezeHours       = "affiliate_rebate_freeze_hours"       // 返利冻结期（小时，0=不冻结）
 	SettingKeyAffiliateRebateDurationDays      = "affiliate_rebate_duration_days"      // 返利有效期（天，0=永久）
 	SettingKeyAffiliateRebatePerInviteeCap     = "affiliate_rebate_per_invitee_cap"    // 单人返利上限（0=无上限）
+	SettingKeyUserLeaderboardEnabled           = "user_leaderboard_enabled"            // 是否启用用户侧用量排行榜
 	SettingKeyRiskControlEnabled               = "risk_control_enabled"                // 是否启用风控中心入口与审计链路
 	SettingKeyContentModerationConfig          = "content_moderation_config"           // 内容审计配置（JSON）
 	SettingKeyLoginAgreementEnabled            = "login_agreement_enabled"             // 登录前是否要求同意条款
@@ -467,3 +468,15 @@ const AdminAPIKeyPrefix = "admin-"
 // SettingKeyAllowUserViewErrorRequests controls whether end users can view
 // their own failed requests on the usage page. Default false (opt-in).
 const SettingKeyAllowUserViewErrorRequests = "allow_user_view_error_requests"
+
+const (
+	// SettingKeySubscriptionQuotaRefreshEnabled controls whether end users can
+	// reset an exhausted subscription quota window by trading remaining validity.
+	SettingKeySubscriptionQuotaRefreshEnabled = "subscription_quota_refresh_enabled"
+	// SettingKeySubscriptionQuotaRefreshThresholdPercent is the minimum usage
+	// percentage required before the refresh action is allowed.
+	SettingKeySubscriptionQuotaRefreshThresholdPercent = "subscription_quota_refresh_threshold_percent"
+	// SettingKeySubscriptionQuotaRefreshDeductMultiplier multiplies the refreshed
+	// window length to decide how many validity days are deducted.
+	SettingKeySubscriptionQuotaRefreshDeductMultiplier = "subscription_quota_refresh_deduct_multiplier"
+)

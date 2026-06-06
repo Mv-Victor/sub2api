@@ -119,6 +119,11 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Affiliate',
   }),
+  userLeaderboard: defineFlag({
+    key: 'user_leaderboard_enabled',
+    mode: 'opt-in',
+    label: 'User Leaderboard',
+  }),
 } as const
 
 export type RegisteredFeatureFlag = keyof typeof FeatureFlags

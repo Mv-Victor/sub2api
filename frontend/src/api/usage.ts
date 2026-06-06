@@ -91,6 +91,40 @@ export interface ApiKeyDailyUsageResponse {
   end_date: string
 }
 
+export type UserLeaderboardSort = 'tokens' | 'actual_cost' | 'cost' | 'requests'
+export type UserLeaderboardPeriod = 'today' | 'week' | 'month'
+
+export interface UserLeaderboardItem {
+  rank: number
+  display_name: string
+  is_current_user: boolean
+  requests: number
+  tokens: number
+  cost: number
+  actual_cost: number
+}
+
+export interface UserLeaderboardResponse {
+  ranking: UserLeaderboardItem[]
+  current_user?: UserLeaderboardItem | null
+  total_users: number
+  total_requests: number
+  total_tokens: number
+  total_cost: number
+  total_actual_cost: number
+  sort_by: UserLeaderboardSort
+  start_date: string
+  end_date: string
+}
+
+export interface UserLeaderboardParams {
+  period?: UserLeaderboardPeriod
+  start_date?: string
+  end_date?: string
+  sort_by?: UserLeaderboardSort
+  limit?: number
+}
+
 /**
  * List usage logs with optional filters
  * @param page - Page number (default: 1)
@@ -178,6 +212,15 @@ export async function getStatsByDateRange(
   }
 
   const { data } = await apiClient.get<UsageStatsResponse>('/usage/stats', {
+    params
+  })
+  return data
+}
+
+export async function getLeaderboard(
+  params: UserLeaderboardParams = {}
+): Promise<UserLeaderboardResponse> {
+  const { data } = await apiClient.get<UserLeaderboardResponse>('/usage/leaderboard', {
     params
   })
   return data

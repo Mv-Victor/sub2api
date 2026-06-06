@@ -610,6 +610,14 @@ export interface SystemSettings {
   // Affiliate (邀请返利) feature switch
   affiliate_enabled: boolean;
 
+  // User-facing usage leaderboard feature switch
+  user_leaderboard_enabled: boolean;
+
+  // Subscription quota refresh settings
+  subscription_quota_refresh_enabled: boolean;
+  subscription_quota_refresh_threshold_percent: number;
+  subscription_quota_refresh_deduct_multiplier: number;
+
   // OpenAI fast/flex policy
   openai_fast_policy_settings?: OpenAIFastPolicySettings;
 
@@ -842,6 +850,14 @@ export interface UpdateSettingsRequest {
 
   // Affiliate (邀请返利) feature switch
   affiliate_enabled?: boolean;
+
+  // User-facing usage leaderboard feature switch
+  user_leaderboard_enabled?: boolean;
+
+  // Subscription quota refresh settings
+  subscription_quota_refresh_enabled?: boolean;
+  subscription_quota_refresh_threshold_percent?: number;
+  subscription_quota_refresh_deduct_multiplier?: number;
 
   // OpenAI fast/flex policy
   openai_fast_policy_settings?: OpenAIFastPolicySettings;

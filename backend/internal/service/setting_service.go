@@ -760,6 +760,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyChannelMonitorDefaultIntervalSeconds,
 		SettingKeyAvailableChannelsEnabled,
 		SettingKeyAffiliateEnabled,
+		SettingKeyUserLeaderboardEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
 	}
@@ -872,6 +873,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		AvailableChannelsEnabled: settings[SettingKeyAvailableChannelsEnabled] == "true",
 
 		AffiliateEnabled: settings[SettingKeyAffiliateEnabled] == "true",
+
+		UserLeaderboardEnabled: settings[SettingKeyUserLeaderboardEnabled] == "true",
 
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
@@ -1188,6 +1191,7 @@ type PublicSettingsInjectionPayload struct {
 	ChannelMonitorDefaultIntervalSeconds int  `json:"channel_monitor_default_interval_seconds"`
 	AvailableChannelsEnabled             bool `json:"available_channels_enabled"`
 	AffiliateEnabled                     bool `json:"affiliate_enabled"`
+	UserLeaderboardEnabled               bool `json:"user_leaderboard_enabled"`
 	RiskControlEnabled                   bool `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests           bool `json:"allow_user_view_error_requests"`
 }
@@ -1251,6 +1255,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		ChannelMonitorDefaultIntervalSeconds: settings.ChannelMonitorDefaultIntervalSeconds,
 		AvailableChannelsEnabled:             settings.AvailableChannelsEnabled,
 		AffiliateEnabled:                     settings.AffiliateEnabled,
+		UserLeaderboardEnabled:               settings.UserLeaderboardEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
 	}, nil
@@ -1892,6 +1897,17 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	// Affiliate (邀请返利) feature switch
 	updates[SettingKeyAffiliateEnabled] = strconv.FormatBool(settings.AffiliateEnabled)
 
+	updates[SettingKeyUserLeaderboardEnabled] = strconv.FormatBool(settings.UserLeaderboardEnabled)
+
+	refreshCfg := NormalizeSubscriptionQuotaRefreshRuntime(SubscriptionQuotaRefreshRuntime{
+		Enabled:          settings.SubscriptionQuotaRefreshEnabled,
+		ThresholdPercent: settings.SubscriptionQuotaRefreshThresholdPercent,
+		DeductMultiplier: settings.SubscriptionQuotaRefreshDeductMultiplier,
+	})
+	updates[SettingKeySubscriptionQuotaRefreshEnabled] = strconv.FormatBool(refreshCfg.Enabled)
+	updates[SettingKeySubscriptionQuotaRefreshThresholdPercent] = strconv.FormatFloat(refreshCfg.ThresholdPercent, 'f', -1, 64)
+	updates[SettingKeySubscriptionQuotaRefreshDeductMultiplier] = strconv.FormatFloat(refreshCfg.DeductMultiplier, 'f', -1, 64)
+
 	// 风控中心功能开关
 	updates[SettingKeyRiskControlEnabled] = strconv.FormatBool(settings.RiskControlEnabled)
 
@@ -1963,6 +1979,68 @@ func validateDefaultPlatformQuotaMap(m map[string]*DefaultPlatformQuotaSetting) 
 		}
 	}
 	return nil
+}
+
+const (
+	SubscriptionQuotaRefreshThresholdDefault  = 90.0
+	SubscriptionQuotaRefreshMultiplierDefault = 1.0
+)
+
+// SubscriptionQuotaRefreshRuntime is consumed by user-facing subscription quota refresh APIs.
+type SubscriptionQuotaRefreshRuntime struct {
+	Enabled          bool    `json:"enabled"`
+	ThresholdPercent float64 `json:"threshold_percent"`
+	DeductMultiplier float64 `json:"deduct_multiplier"`
+}
+
+func NormalizeSubscriptionQuotaRefreshRuntime(cfg SubscriptionQuotaRefreshRuntime) SubscriptionQuotaRefreshRuntime {
+	if math.IsNaN(cfg.ThresholdPercent) || math.IsInf(cfg.ThresholdPercent, 0) {
+		cfg.ThresholdPercent = SubscriptionQuotaRefreshThresholdDefault
+	}
+	if cfg.ThresholdPercent < 0 {
+		cfg.ThresholdPercent = 0
+	}
+	if cfg.ThresholdPercent > 100 {
+		cfg.ThresholdPercent = 100
+	}
+
+	if cfg.DeductMultiplier <= 0 || math.IsNaN(cfg.DeductMultiplier) || math.IsInf(cfg.DeductMultiplier, 0) {
+		cfg.DeductMultiplier = SubscriptionQuotaRefreshMultiplierDefault
+	}
+	if cfg.DeductMultiplier > 30 {
+		cfg.DeductMultiplier = 30
+	}
+	return cfg
+}
+
+func (s *SettingService) GetSubscriptionQuotaRefreshRuntime(ctx context.Context) SubscriptionQuotaRefreshRuntime {
+	vals, err := s.settingRepo.GetMultiple(ctx, []string{
+		SettingKeySubscriptionQuotaRefreshEnabled,
+		SettingKeySubscriptionQuotaRefreshThresholdPercent,
+		SettingKeySubscriptionQuotaRefreshDeductMultiplier,
+	})
+	if err != nil {
+		slog.Warn("failed to get subscription quota refresh settings, defaulting to disabled", "error", err)
+		return NormalizeSubscriptionQuotaRefreshRuntime(SubscriptionQuotaRefreshRuntime{
+			Enabled:          false,
+			ThresholdPercent: SubscriptionQuotaRefreshThresholdDefault,
+			DeductMultiplier: SubscriptionQuotaRefreshMultiplierDefault,
+		})
+	}
+
+	threshold := SubscriptionQuotaRefreshThresholdDefault
+	if v, err := strconv.ParseFloat(strings.TrimSpace(vals[SettingKeySubscriptionQuotaRefreshThresholdPercent]), 64); err == nil {
+		threshold = v
+	}
+	multiplier := SubscriptionQuotaRefreshMultiplierDefault
+	if v, err := strconv.ParseFloat(strings.TrimSpace(vals[SettingKeySubscriptionQuotaRefreshDeductMultiplier]), 64); err == nil {
+		multiplier = v
+	}
+	return NormalizeSubscriptionQuotaRefreshRuntime(SubscriptionQuotaRefreshRuntime{
+		Enabled:          vals[SettingKeySubscriptionQuotaRefreshEnabled] == "true",
+		ThresholdPercent: threshold,
+		DeductMultiplier: multiplier,
+	})
 }
 
 func (s *SettingService) buildAuthSourceDefaultUpdates(ctx context.Context, settings *AuthSourceDefaultSettings) (map[string]string, error) {
@@ -2816,6 +2894,13 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		// Affiliate (邀请返利) feature (default disabled; opt-in)
 		SettingKeyAffiliateEnabled: "false",
 
+		// User-facing usage leaderboard feature (default disabled; opt-in)
+		SettingKeyUserLeaderboardEnabled: "false",
+
+		SettingKeySubscriptionQuotaRefreshEnabled:          "false",
+		SettingKeySubscriptionQuotaRefreshThresholdPercent: strconv.FormatFloat(SubscriptionQuotaRefreshThresholdDefault, 'f', -1, 64),
+		SettingKeySubscriptionQuotaRefreshDeductMultiplier: strconv.FormatFloat(SubscriptionQuotaRefreshMultiplierDefault, 'f', -1, 64),
+
 		// 风控中心功能（默认关闭，显式启用）
 		SettingKeyRiskControlEnabled: "false",
 
@@ -2940,6 +3025,24 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	if perInviteeCap, err := strconv.ParseFloat(settings[SettingKeyAffiliateRebatePerInviteeCap], 64); err == nil && perInviteeCap >= 0 {
 		result.AffiliateRebatePerInviteeCap = perInviteeCap
 	}
+	result.UserLeaderboardEnabled = settings[SettingKeyUserLeaderboardEnabled] == "true"
+	result.SubscriptionQuotaRefreshEnabled = settings[SettingKeySubscriptionQuotaRefreshEnabled] == "true"
+	result.SubscriptionQuotaRefreshThresholdPercent = SubscriptionQuotaRefreshThresholdDefault
+	if v, err := strconv.ParseFloat(settings[SettingKeySubscriptionQuotaRefreshThresholdPercent], 64); err == nil {
+		result.SubscriptionQuotaRefreshThresholdPercent = v
+	}
+	result.SubscriptionQuotaRefreshDeductMultiplier = SubscriptionQuotaRefreshMultiplierDefault
+	if v, err := strconv.ParseFloat(settings[SettingKeySubscriptionQuotaRefreshDeductMultiplier], 64); err == nil {
+		result.SubscriptionQuotaRefreshDeductMultiplier = v
+	}
+	refreshCfg := NormalizeSubscriptionQuotaRefreshRuntime(SubscriptionQuotaRefreshRuntime{
+		Enabled:          result.SubscriptionQuotaRefreshEnabled,
+		ThresholdPercent: result.SubscriptionQuotaRefreshThresholdPercent,
+		DeductMultiplier: result.SubscriptionQuotaRefreshDeductMultiplier,
+	})
+	result.SubscriptionQuotaRefreshEnabled = refreshCfg.Enabled
+	result.SubscriptionQuotaRefreshThresholdPercent = refreshCfg.ThresholdPercent
+	result.SubscriptionQuotaRefreshDeductMultiplier = refreshCfg.DeductMultiplier
 	result.DefaultSubscriptions = parseDefaultSubscriptions(settings[SettingKeyDefaultSubscriptions])
 
 	// 敏感信息直接返回，方便测试连接时使用

@@ -146,12 +146,17 @@ type SystemSettings struct {
 	DefaultBalance               float64
 	RiskControlEnabled           bool
 	AffiliateEnabled             bool
+	UserLeaderboardEnabled       bool
 	AffiliateRebateRate          float64
 	AffiliateRebateFreezeHours   int
 	AffiliateRebateDurationDays  int
 	AffiliateRebatePerInviteeCap float64
 	DefaultUserRPMLimit          int
 	DefaultSubscriptions         []DefaultSubscriptionSetting
+
+	SubscriptionQuotaRefreshEnabled          bool
+	SubscriptionQuotaRefreshThresholdPercent float64
+	SubscriptionQuotaRefreshDeductMultiplier float64
 
 	// Model fallback configuration
 	EnableModelFallback      bool   `json:"enable_model_fallback"`
@@ -293,6 +298,9 @@ type PublicSettings struct {
 
 	// Affiliate (邀请返利) feature toggle
 	AffiliateEnabled bool `json:"affiliate_enabled"`
+
+	// User-facing usage leaderboard feature toggle
+	UserLeaderboardEnabled bool `json:"user_leaderboard_enabled"`
 
 	// 风控中心功能开关
 	RiskControlEnabled bool `json:"risk_control_enabled"`

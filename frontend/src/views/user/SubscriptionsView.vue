@@ -100,11 +100,22 @@
                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('userSubscriptions.daily') }}
                 </span>
-                <span class="text-sm text-gray-500 dark:text-dark-400">
-                  ${{ (subscription.daily_usage_usd || 0).toFixed(2) }} / ${{
-                    subscription.group.daily_limit_usd.toFixed(2)
-                  }}
-                </span>
+                <div class="flex items-center gap-2">
+                  <span class="text-sm text-gray-500 dark:text-dark-400">
+                    ${{ (subscription.daily_usage_usd || 0).toFixed(2) }} / ${{
+                      subscription.group.daily_limit_usd.toFixed(2)
+                    }}
+                  </span>
+                  <button
+                    v-if="canRefreshQuota(subscription, 'daily')"
+                    type="button"
+                    class="rounded-md border border-primary-200 px-2 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-60 dark:border-primary-900/60 dark:text-primary-300 dark:hover:bg-primary-900/20"
+                    :disabled="refreshingKey === refreshKey(subscription.id, 'daily')"
+                    @click="handleRefreshQuota(subscription, 'daily')"
+                  >
+                    {{ t('userSubscriptions.refreshQuota.action') }}
+                  </button>
+                </div>
               </div>
               <div class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                 <div
@@ -137,11 +148,22 @@
                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('userSubscriptions.weekly') }}
                 </span>
-                <span class="text-sm text-gray-500 dark:text-dark-400">
-                  ${{ (subscription.weekly_usage_usd || 0).toFixed(2) }} / ${{
-                    subscription.group.weekly_limit_usd.toFixed(2)
-                  }}
-                </span>
+                <div class="flex items-center gap-2">
+                  <span class="text-sm text-gray-500 dark:text-dark-400">
+                    ${{ (subscription.weekly_usage_usd || 0).toFixed(2) }} / ${{
+                      subscription.group.weekly_limit_usd.toFixed(2)
+                    }}
+                  </span>
+                  <button
+                    v-if="canRefreshQuota(subscription, 'weekly')"
+                    type="button"
+                    class="rounded-md border border-primary-200 px-2 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-60 dark:border-primary-900/60 dark:text-primary-300 dark:hover:bg-primary-900/20"
+                    :disabled="refreshingKey === refreshKey(subscription.id, 'weekly')"
+                    @click="handleRefreshQuota(subscription, 'weekly')"
+                  >
+                    {{ t('userSubscriptions.refreshQuota.action') }}
+                  </button>
+                </div>
               </div>
               <div class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                 <div
@@ -178,11 +200,22 @@
                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('userSubscriptions.monthly') }}
                 </span>
-                <span class="text-sm text-gray-500 dark:text-dark-400">
-                  ${{ (subscription.monthly_usage_usd || 0).toFixed(2) }} / ${{
-                    subscription.group.monthly_limit_usd.toFixed(2)
-                  }}
-                </span>
+                <div class="flex items-center gap-2">
+                  <span class="text-sm text-gray-500 dark:text-dark-400">
+                    ${{ (subscription.monthly_usage_usd || 0).toFixed(2) }} / ${{
+                      subscription.group.monthly_limit_usd.toFixed(2)
+                    }}
+                  </span>
+                  <button
+                    v-if="canRefreshQuota(subscription, 'monthly')"
+                    type="button"
+                    class="rounded-md border border-primary-200 px-2 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-60 dark:border-primary-900/60 dark:text-primary-300 dark:hover:bg-primary-900/20"
+                    :disabled="refreshingKey === refreshKey(subscription.id, 'monthly')"
+                    @click="handleRefreshQuota(subscription, 'monthly')"
+                  >
+                    {{ t('userSubscriptions.refreshQuota.action') }}
+                  </button>
+                </div>
               </div>
               <div class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                 <div
@@ -247,6 +280,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
+import type { SubscriptionQuotaRefreshOptions, SubscriptionQuotaRefreshWindow } from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -269,17 +303,93 @@ const router = useRouter()
 const appStore = useAppStore()
 
 const subscriptions = ref<UserSubscription[]>([])
+const refreshOptions = ref<SubscriptionQuotaRefreshOptions | null>(null)
+const refreshingKey = ref('')
 const loading = ref(true)
 
 async function loadSubscriptions() {
   try {
     loading.value = true
-    subscriptions.value = await subscriptionsAPI.getMySubscriptions()
+    const [subs, options] = await Promise.all([
+      subscriptionsAPI.getMySubscriptions(),
+      subscriptionsAPI.getQuotaRefreshOptions().catch(() => null),
+    ])
+    subscriptions.value = subs
+    refreshOptions.value = options
   } catch (error) {
     console.error('Failed to load subscriptions:', error)
     appStore.showError(t('userSubscriptions.failedToLoad'))
   } finally {
     loading.value = false
+  }
+}
+
+function refreshKey(subscriptionId: number, window: SubscriptionQuotaRefreshWindow): string {
+  return `${subscriptionId}:${window}`
+}
+
+function quotaUsage(subscription: UserSubscription, quotaWindow: SubscriptionQuotaRefreshWindow): { used: number; limit?: number | null; start?: string | null; periodDays: number } {
+  if (quotaWindow === 'daily') {
+    return {
+      used: subscription.daily_usage_usd || 0,
+      limit: subscription.group?.daily_limit_usd,
+      start: subscription.daily_window_start,
+      periodDays: 1,
+    }
+  }
+  if (quotaWindow === 'weekly') {
+    return {
+      used: subscription.weekly_usage_usd || 0,
+      limit: subscription.group?.weekly_limit_usd,
+      start: subscription.weekly_window_start,
+      periodDays: 7,
+    }
+  }
+  return {
+    used: subscription.monthly_usage_usd || 0,
+    limit: subscription.group?.monthly_limit_usd,
+    start: subscription.monthly_window_start,
+    periodDays: 30,
+  }
+}
+
+function canRefreshQuota(subscription: UserSubscription, quotaWindow: SubscriptionQuotaRefreshWindow): boolean {
+  const options = refreshOptions.value
+  if (!options?.enabled || subscription.status !== 'active') return false
+  const usage = quotaUsage(subscription, quotaWindow)
+  if (!usage.limit || usage.limit <= 0 || !usage.start) return false
+  return (usage.used / usage.limit) * 100 >= options.threshold_percent
+}
+
+function deductDaysFor(quotaWindow: SubscriptionQuotaRefreshWindow): number {
+  const periodDays = quotaWindow === 'daily' ? 1 : quotaWindow === 'weekly' ? 7 : 30
+  return periodDays * (refreshOptions.value?.deduct_multiplier || 1)
+}
+
+async function handleRefreshQuota(subscription: UserSubscription, quotaWindow: SubscriptionQuotaRefreshWindow): Promise<void> {
+  const days = deductDaysFor(quotaWindow)
+  const confirmed = window.confirm(
+    t('userSubscriptions.refreshQuota.confirm', {
+      window: t(`userSubscriptions.${quotaWindow}`),
+      days,
+    })
+  )
+  if (!confirmed) return
+
+  const key = refreshKey(subscription.id, quotaWindow)
+  refreshingKey.value = key
+  try {
+    const result = await subscriptionsAPI.refreshQuota(subscription.id, quotaWindow)
+    const idx = subscriptions.value.findIndex((item) => item.id === subscription.id)
+    if (idx >= 0) {
+      subscriptions.value[idx] = result.subscription
+    }
+    appStore.showSuccess(t('userSubscriptions.refreshQuota.success'))
+  } catch (error) {
+    console.error('Failed to refresh subscription quota:', error)
+    appStore.showError(t('userSubscriptions.refreshQuota.failed'))
+  } finally {
+    refreshingKey.value = ''
   }
 }
 

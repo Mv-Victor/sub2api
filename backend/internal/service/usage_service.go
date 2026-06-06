@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -313,6 +314,101 @@ func (s *UsageService) GetUserModelStats(ctx context.Context, userID int64, star
 		return nil, fmt.Errorf("get user model stats: %w", err)
 	}
 	return stats, nil
+}
+
+const (
+	defaultUserLeaderboardLimit = 10
+	maxUserLeaderboardLimit     = 50
+)
+
+func NormalizeUserLeaderboardSort(sortBy string) string {
+	switch strings.ToLower(strings.TrimSpace(sortBy)) {
+	case "requests":
+		return "requests"
+	case "cost":
+		return "cost"
+	case "actual_cost":
+		return "actual_cost"
+	case "tokens", "":
+		return "tokens"
+	default:
+		return "tokens"
+	}
+}
+
+func clampUserLeaderboardLimit(limit int) int {
+	if limit <= 0 {
+		return defaultUserLeaderboardLimit
+	}
+	if limit > maxUserLeaderboardLimit {
+		return maxUserLeaderboardLimit
+	}
+	return limit
+}
+
+func (s *UsageService) GetUserLeaderboard(ctx context.Context, userID int64, startTime, endTime time.Time, sortBy string, limit int) (*usagestats.UserLeaderboardResponse, error) {
+	normalizedSort := NormalizeUserLeaderboardSort(sortBy)
+	normalizedLimit := clampUserLeaderboardLimit(limit)
+	result, err := s.usageRepo.GetUserLeaderboard(ctx, startTime, endTime, normalizedSort, normalizedLimit, userID)
+	if err != nil {
+		return nil, fmt.Errorf("get user leaderboard: %w", err)
+	}
+	if result == nil {
+		return &usagestats.UserLeaderboardResponse{Ranking: []usagestats.UserLeaderboardItem{}, SortBy: normalizedSort}, nil
+	}
+	result.SortBy = normalizedSort
+	for i := range result.Ranking {
+		maskUserLeaderboardItem(&result.Ranking[i], userID)
+	}
+	if result.CurrentUser != nil {
+		maskUserLeaderboardItem(result.CurrentUser, userID)
+	}
+	return result, nil
+}
+
+func maskUserLeaderboardItem(item *usagestats.UserLeaderboardItem, currentUserID int64) {
+	if item == nil {
+		return
+	}
+	item.IsCurrentUser = item.UserID == currentUserID
+	if item.IsCurrentUser {
+		item.DisplayName = "You"
+		return
+	}
+	item.DisplayName = maskedLeaderboardIdentity(item.Username, item.Email, item.UserID)
+}
+
+func maskedLeaderboardIdentity(username, email string, userID int64) string {
+	if name := strings.TrimSpace(username); name != "" {
+		return maskVisiblePrefix(name)
+	}
+	if addr := strings.TrimSpace(email); addr != "" {
+		local, domain, ok := strings.Cut(addr, "@")
+		if ok && domain != "" {
+			return maskVisiblePrefix(local) + "@" + maskEmailDomain(domain)
+		}
+		return maskVisiblePrefix(addr)
+	}
+	return fmt.Sprintf("User #%04d", userID%10000)
+}
+
+func maskVisiblePrefix(value string) string {
+	runes := []rune(strings.TrimSpace(value))
+	if len(runes) <= 1 {
+		return "*"
+	}
+	if len(runes) <= 3 {
+		return string(runes[:1]) + strings.Repeat("*", len(runes)-1)
+	}
+	return string(runes[:2]) + strings.Repeat("*", len(runes)-2)
+}
+
+func maskEmailDomain(domain string) string {
+	parts := strings.SplitN(domain, ".", 2)
+	if len(parts) == 1 {
+		return maskVisiblePrefix(parts[0])
+	}
+	return maskVisiblePrefix(parts[0]) + "." + parts[1]
 }
 
 // GetAPIKeyModelStats returns per-model usage stats for a specific API Key.

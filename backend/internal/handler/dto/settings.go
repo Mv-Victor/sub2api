@@ -247,6 +247,14 @@ type SystemSettings struct {
 	// Affiliate (邀请返利) feature switch
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 
+	// 用户侧用量排行榜功能开关
+	UserLeaderboardEnabled bool `json:"user_leaderboard_enabled"`
+
+	// 订阅配额提前刷新配置
+	SubscriptionQuotaRefreshEnabled          bool    `json:"subscription_quota_refresh_enabled"`
+	SubscriptionQuotaRefreshThresholdPercent float64 `json:"subscription_quota_refresh_threshold_percent"`
+	SubscriptionQuotaRefreshDeductMultiplier float64 `json:"subscription_quota_refresh_deduct_multiplier"`
+
 	// OpenAI fast/flex policy
 	OpenAIFastPolicySettings *OpenAIFastPolicySettings `json:"openai_fast_policy_settings,omitempty"`
 
@@ -317,6 +325,8 @@ type PublicSettings struct {
 	AvailableChannelsEnabled bool `json:"available_channels_enabled"`
 
 	AffiliateEnabled bool `json:"affiliate_enabled"`
+
+	UserLeaderboardEnabled bool `json:"user_leaderboard_enabled"`
 
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 

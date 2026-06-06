@@ -6,6 +6,24 @@
 import { apiClient } from './client'
 import type { UserSubscription, SubscriptionProgress } from '@/types'
 
+export type SubscriptionQuotaRefreshWindow = 'daily' | 'weekly' | 'monthly'
+
+export interface SubscriptionQuotaRefreshOptions {
+  enabled: boolean
+  threshold_percent: number
+  deduct_multiplier: number
+}
+
+export interface SubscriptionQuotaRefreshResponse {
+  subscription: UserSubscription
+  window: SubscriptionQuotaRefreshWindow
+  threshold_percent: number
+  deducted_days: number
+  deducted_seconds: number
+  previous_expires_at: string
+  expires_at: string
+}
+
 /**
  * Subscription summary for user dashboard
  */
@@ -67,10 +85,30 @@ export async function getSubscriptionProgress(
   return response.data
 }
 
+export async function getQuotaRefreshOptions(): Promise<SubscriptionQuotaRefreshOptions> {
+  const response = await apiClient.get<SubscriptionQuotaRefreshOptions>(
+    '/subscriptions/quota-refresh/options'
+  )
+  return response.data
+}
+
+export async function refreshQuota(
+  subscriptionId: number,
+  window: SubscriptionQuotaRefreshWindow
+): Promise<SubscriptionQuotaRefreshResponse> {
+  const response = await apiClient.post<SubscriptionQuotaRefreshResponse>(
+    `/subscriptions/${subscriptionId}/refresh-quota`,
+    { window }
+  )
+  return response.data
+}
+
 export default {
   getMySubscriptions,
   getActiveSubscriptions,
   getSubscriptionsProgress,
   getSubscriptionSummary,
-  getSubscriptionProgress
+  getSubscriptionProgress,
+  getQuotaRefreshOptions,
+  refreshQuota
 }

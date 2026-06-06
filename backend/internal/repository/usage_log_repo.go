@@ -2232,6 +2232,8 @@ type UserUsageTrendPoint = usagestats.UserUsageTrendPoint
 // UserSpendingRankingItem represents a user spending ranking row.
 type UserSpendingRankingItem = usagestats.UserSpendingRankingItem
 type UserSpendingRankingResponse = usagestats.UserSpendingRankingResponse
+type UserLeaderboardItem = usagestats.UserLeaderboardItem
+type UserLeaderboardResponse = usagestats.UserLeaderboardResponse
 
 // APIKeyUsageTrendPoint represents API key usage trend data point
 type APIKeyUsageTrendPoint = usagestats.APIKeyUsageTrendPoint
@@ -2426,6 +2428,138 @@ func (r *usageLogRepository) GetUserSpendingRanking(ctx context.Context, startTi
 		TotalActualCost: totalActualCost,
 		TotalRequests:   totalRequests,
 		TotalTokens:     totalTokens,
+	}, nil
+}
+
+func userLeaderboardSortExpression(sortBy string) (string, string) {
+	switch strings.ToLower(strings.TrimSpace(sortBy)) {
+	case "requests":
+		return "requests", "requests"
+	case "cost":
+		return "cost", "cost"
+	case "actual_cost":
+		return "actual_cost", "actual_cost"
+	case "tokens", "":
+		return "tokens", "tokens"
+	default:
+		return "tokens", "tokens"
+	}
+}
+
+// GetUserLeaderboard returns a user-facing ranking source aggregated within the time range.
+func (r *usageLogRepository) GetUserLeaderboard(ctx context.Context, startTime, endTime time.Time, sortBy string, limit int, currentUserID int64) (result *UserLeaderboardResponse, err error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	sortExpr, normalizedSort := userLeaderboardSortExpression(sortBy)
+	orderClause := fmt.Sprintf("%s DESC, tokens DESC, actual_cost DESC, requests DESC, user_id ASC", sortExpr)
+	query := fmt.Sprintf(`
+		WITH user_usage AS (
+			SELECT
+				u.user_id,
+				COALESCE(us.email, '') AS email,
+				COALESCE(us.username, '') AS username,
+				COUNT(*) AS requests,
+				COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) AS tokens,
+				COALESCE(SUM(u.total_cost), 0) AS cost,
+				COALESCE(SUM(u.actual_cost), 0) AS actual_cost
+			FROM usage_logs u
+			LEFT JOIN users us ON u.user_id = us.id
+			WHERE u.created_at >= $1 AND u.created_at < $2 AND u.user_id > 0
+			GROUP BY u.user_id, us.email, us.username
+		),
+		ranked AS (
+			SELECT
+				user_id,
+				email,
+				username,
+				requests,
+				tokens,
+				cost,
+				actual_cost,
+				ROW_NUMBER() OVER (ORDER BY %s) AS rank,
+				COUNT(*) OVER () AS total_users,
+				COALESCE(SUM(requests) OVER (), 0) AS total_requests,
+				COALESCE(SUM(tokens) OVER (), 0) AS total_tokens,
+				COALESCE(SUM(cost) OVER (), 0) AS total_cost,
+				COALESCE(SUM(actual_cost) OVER (), 0) AS total_actual_cost
+			FROM user_usage
+		)
+		SELECT
+			user_id,
+			email,
+			username,
+			requests,
+			tokens,
+			cost,
+			actual_cost,
+			rank,
+			total_users,
+			total_requests,
+			total_tokens,
+			total_cost,
+			total_actual_cost
+		FROM ranked
+		WHERE rank <= $3 OR user_id = $4
+		ORDER BY rank ASC
+	`, orderClause)
+
+	rows, err := r.sql.QueryContext(ctx, query, startTime, endTime, limit, currentUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil && err == nil {
+			err = closeErr
+			result = nil
+		}
+	}()
+
+	ranking := make([]UserLeaderboardItem, 0)
+	var currentUser *UserLeaderboardItem
+	var totalUsers, totalRequests, totalTokens int64
+	var totalCost, totalActualCost float64
+	for rows.Next() {
+		var row UserLeaderboardItem
+		if err = rows.Scan(
+			&row.UserID,
+			&row.Email,
+			&row.Username,
+			&row.Requests,
+			&row.Tokens,
+			&row.Cost,
+			&row.ActualCost,
+			&row.Rank,
+			&totalUsers,
+			&totalRequests,
+			&totalTokens,
+			&totalCost,
+			&totalActualCost,
+		); err != nil {
+			return nil, err
+		}
+		row.IsCurrentUser = row.UserID == currentUserID
+		if row.Rank <= int64(limit) {
+			ranking = append(ranking, row)
+		}
+		if row.IsCurrentUser {
+			cp := row
+			currentUser = &cp
+		}
+	}
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return &UserLeaderboardResponse{
+		Ranking:         ranking,
+		CurrentUser:     currentUser,
+		TotalUsers:      totalUsers,
+		TotalRequests:   totalRequests,
+		TotalTokens:     totalTokens,
+		TotalCost:       totalCost,
+		TotalActualCost: totalActualCost,
+		SortBy:          normalizedSort,
 	}, nil
 }
 

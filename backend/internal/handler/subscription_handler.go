@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -33,13 +36,105 @@ type SubscriptionProgressInfo struct {
 // SubscriptionHandler handles user subscription operations
 type SubscriptionHandler struct {
 	subscriptionService *service.SubscriptionService
+	settingService      *service.SettingService
 }
 
 // NewSubscriptionHandler creates a new user subscription handler
-func NewSubscriptionHandler(subscriptionService *service.SubscriptionService) *SubscriptionHandler {
+func NewSubscriptionHandler(subscriptionService *service.SubscriptionService, settingService *service.SettingService) *SubscriptionHandler {
 	return &SubscriptionHandler{
 		subscriptionService: subscriptionService,
+		settingService:      settingService,
 	}
+}
+
+type refreshQuotaRequest struct {
+	Window string `json:"window"`
+}
+
+type refreshQuotaResponse struct {
+	Subscription      *dto.UserSubscription `json:"subscription"`
+	Window            string                `json:"window"`
+	ThresholdPercent  float64               `json:"threshold_percent"`
+	DeductedDays      float64               `json:"deducted_days"`
+	DeductedSeconds   int64                 `json:"deducted_seconds"`
+	PreviousExpiresAt string                `json:"previous_expires_at"`
+	ExpiresAt         string                `json:"expires_at"`
+}
+
+func parsePositiveSubscriptionID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(strings.TrimSpace(c.Param("id")), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid subscription ID")
+		return 0, false
+	}
+	return id, true
+}
+
+func (h *SubscriptionHandler) quotaRefreshRuntime(c *gin.Context) (service.SubscriptionQuotaRefreshRuntime, bool) {
+	if h.settingService == nil {
+		response.Forbidden(c, "Subscription quota refresh is disabled")
+		return service.NormalizeSubscriptionQuotaRefreshRuntime(service.SubscriptionQuotaRefreshRuntime{}), false
+	}
+	cfg := h.settingService.GetSubscriptionQuotaRefreshRuntime(c.Request.Context())
+	if !cfg.Enabled {
+		response.Forbidden(c, "Subscription quota refresh is disabled")
+		return cfg, false
+	}
+	return cfg, true
+}
+
+// GetQuotaRefreshOptions returns user-facing quota refresh options.
+// GET /api/v1/subscriptions/quota-refresh/options
+func (h *SubscriptionHandler) GetQuotaRefreshOptions(c *gin.Context) {
+	cfg, ok := h.quotaRefreshRuntime(c)
+	if !ok {
+		return
+	}
+	response.Success(c, cfg)
+}
+
+// RefreshQuota lets a user reset one quota window by deducting subscription validity.
+// POST /api/v1/subscriptions/:id/refresh-quota
+func (h *SubscriptionHandler) RefreshQuota(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not found in context")
+		return
+	}
+	cfg, ok := h.quotaRefreshRuntime(c)
+	if !ok {
+		return
+	}
+
+	var req refreshQuotaRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	window := strings.TrimSpace(req.Window)
+	if window == "" {
+		response.BadRequest(c, "window is required")
+		return
+	}
+	subscriptionID, ok := parsePositiveSubscriptionID(c)
+	if !ok {
+		return
+	}
+
+	result, err := h.subscriptionService.RefreshUserQuota(c.Request.Context(), subject.UserID, subscriptionID, window, cfg)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, refreshQuotaResponse{
+		Subscription:      dto.UserSubscriptionFromService(result.Subscription),
+		Window:            result.Window,
+		ThresholdPercent:  result.ThresholdPercent,
+		DeductedDays:      result.DeductedDays,
+		DeductedSeconds:   result.DeductedSeconds,
+		PreviousExpiresAt: result.PreviousExpiresAt.Format("2006-01-02T15:04:05Z07:00"),
+		ExpiresAt:         result.ExpiresAt.Format("2006-01-02T15:04:05Z07:00"),
+	})
 }
 
 // List handles listing current user's subscriptions

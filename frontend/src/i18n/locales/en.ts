@@ -350,6 +350,7 @@ export default {
     announcements: 'Announcements',
     apiKeys: 'API Keys',
     usage: 'Usage',
+    leaderboard: 'Leaderboard',
     redeem: 'Redeem',
     affiliate: 'Affiliate Rebates',
     affiliateManagement: 'Affiliate Rebates',
@@ -5366,6 +5367,22 @@ export default {
           enabled: 'Enable Available Channels',
           enabledHint: 'When off, the sidebar entry is hidden and the endpoint returns an empty list.',
         },
+        userLeaderboard: {
+          title: 'User Usage Leaderboard',
+          description: 'Show users a site-wide ranking by tokens, requests, and spend for engagement campaigns. Disabled by default.',
+          enabled: 'Enable User Leaderboard',
+          enabledHint: 'When on, the user sidebar shows the leaderboard entry and user identities are masked.',
+        },
+        subscriptionQuotaRefresh: {
+          title: 'Subscription Quota Refresh',
+          description: 'Let users reset an almost exhausted daily/weekly/monthly quota window by trading remaining validity. Disabled by default.',
+          enabled: 'Enable Quota Refresh',
+          enabledHint: 'When on, eligible quota windows show a refresh action on My Subscriptions.',
+          threshold: 'Eligibility threshold (%)',
+          thresholdHint: 'Show refresh only after usage reaches this percentage. Default 90.',
+          multiplier: 'Deduction multiplier',
+          multiplierHint: 'Deducted days = window days × multiplier. Daily/weekly/monthly windows count as 1/7/30 days.',
+        },
         riskControl: {
           title: 'Risk Control',
           description: 'Enable the content moderation menu and gateway audit entry point. Disabled by default.',
@@ -6622,7 +6639,49 @@ export default {
     resetIn: 'Resets in {time}',
     quotaEndsIn: 'Quota ends in {time}',
     windowNotActive: 'Awaiting first use',
-    usageOf: '{used} of {limit}'
+    usageOf: '{used} of {limit}',
+    refreshQuota: {
+      action: 'Refresh',
+      confirm: 'Refresh the {window} quota now? This will deduct {days} days from the subscription validity.',
+      success: 'Quota refreshed',
+      failed: 'Failed to refresh quota'
+    }
+  },
+
+  leaderboard: {
+    title: 'Usage Leaderboard',
+    description: 'View user rankings by tokens, requests, and spend for the current period',
+    failedToLoad: 'Failed to load leaderboard',
+    empty: 'No usage data in this range',
+    period: {
+      today: 'Today',
+      week: 'Last 7 days',
+      month: 'Last 30 days'
+    },
+    sort: {
+      tokens: 'Tokens',
+      actualCost: 'Spend',
+      requests: 'Requests'
+    },
+    stats: {
+      users: 'Users',
+      requests: 'Requests',
+      tokens: 'Tokens',
+      actualCost: 'Spend'
+    },
+    currentUser: {
+      title: 'My Ranking',
+      rank: 'Current rank #{rank}, value {value}'
+    },
+    table: {
+      title: 'Leaderboard',
+      rank: 'Rank',
+      user: 'User',
+      tokens: 'Tokens',
+      requests: 'Requests',
+      actualCost: 'Spend',
+      you: 'You'
+    }
   },
 
   // Onboarding Tour

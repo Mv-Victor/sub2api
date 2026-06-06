@@ -298,6 +298,12 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 
 		AffiliateEnabled: settings.AffiliateEnabled,
 
+		UserLeaderboardEnabled: settings.UserLeaderboardEnabled,
+
+		SubscriptionQuotaRefreshEnabled:          settings.SubscriptionQuotaRefreshEnabled,
+		SubscriptionQuotaRefreshThresholdPercent: settings.SubscriptionQuotaRefreshThresholdPercent,
+		SubscriptionQuotaRefreshDeductMultiplier: settings.SubscriptionQuotaRefreshDeductMultiplier,
+
 		AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
 	}
 
@@ -642,6 +648,14 @@ type UpdateSettingsRequest struct {
 
 	// Affiliate (邀请返利) feature switch
 	AffiliateEnabled *bool `json:"affiliate_enabled"`
+
+	// 用户侧用量排行榜功能开关
+	UserLeaderboardEnabled *bool `json:"user_leaderboard_enabled"`
+
+	// 订阅配额提前刷新配置
+	SubscriptionQuotaRefreshEnabled          *bool    `json:"subscription_quota_refresh_enabled"`
+	SubscriptionQuotaRefreshThresholdPercent *float64 `json:"subscription_quota_refresh_threshold_percent"`
+	SubscriptionQuotaRefreshDeductMultiplier *float64 `json:"subscription_quota_refresh_deduct_multiplier"`
 
 	// 风控中心功能开关
 	RiskControlEnabled *bool `json:"risk_control_enabled"`
@@ -1763,6 +1777,30 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.AffiliateEnabled
 		}(),
+		UserLeaderboardEnabled: func() bool {
+			if req.UserLeaderboardEnabled != nil {
+				return *req.UserLeaderboardEnabled
+			}
+			return previousSettings.UserLeaderboardEnabled
+		}(),
+		SubscriptionQuotaRefreshEnabled: func() bool {
+			if req.SubscriptionQuotaRefreshEnabled != nil {
+				return *req.SubscriptionQuotaRefreshEnabled
+			}
+			return previousSettings.SubscriptionQuotaRefreshEnabled
+		}(),
+		SubscriptionQuotaRefreshThresholdPercent: func() float64 {
+			if req.SubscriptionQuotaRefreshThresholdPercent != nil {
+				return *req.SubscriptionQuotaRefreshThresholdPercent
+			}
+			return previousSettings.SubscriptionQuotaRefreshThresholdPercent
+		}(),
+		SubscriptionQuotaRefreshDeductMultiplier: func() float64 {
+			if req.SubscriptionQuotaRefreshDeductMultiplier != nil {
+				return *req.SubscriptionQuotaRefreshDeductMultiplier
+			}
+			return previousSettings.SubscriptionQuotaRefreshDeductMultiplier
+		}(),
 		RiskControlEnabled: func() bool {
 			if req.RiskControlEnabled != nil {
 				return *req.RiskControlEnabled
@@ -2090,8 +2128,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 
 		AffiliateEnabled: updatedSettings.AffiliateEnabled,
 
-		RiskControlEnabled:         updatedSettings.RiskControlEnabled,
-		AllowUserViewErrorRequests: updatedSettings.AllowUserViewErrorRequests,
+		UserLeaderboardEnabled:                   updatedSettings.UserLeaderboardEnabled,
+		SubscriptionQuotaRefreshEnabled:          updatedSettings.SubscriptionQuotaRefreshEnabled,
+		SubscriptionQuotaRefreshThresholdPercent: updatedSettings.SubscriptionQuotaRefreshThresholdPercent,
+		SubscriptionQuotaRefreshDeductMultiplier: updatedSettings.SubscriptionQuotaRefreshDeductMultiplier,
+		RiskControlEnabled:                       updatedSettings.RiskControlEnabled,
+		AllowUserViewErrorRequests:               updatedSettings.AllowUserViewErrorRequests,
 	}
 	if fastPolicy, err := h.settingService.GetOpenAIFastPolicySettings(c.Request.Context()); err != nil {
 		slog.Error("openai_fast_policy_settings_get_failed", "error", err)
@@ -2568,6 +2610,18 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	}
 	if before.AffiliateEnabled != after.AffiliateEnabled {
 		changed = append(changed, "affiliate_enabled")
+	}
+	if before.UserLeaderboardEnabled != after.UserLeaderboardEnabled {
+		changed = append(changed, "user_leaderboard_enabled")
+	}
+	if before.SubscriptionQuotaRefreshEnabled != after.SubscriptionQuotaRefreshEnabled {
+		changed = append(changed, "subscription_quota_refresh_enabled")
+	}
+	if before.SubscriptionQuotaRefreshThresholdPercent != after.SubscriptionQuotaRefreshThresholdPercent {
+		changed = append(changed, "subscription_quota_refresh_threshold_percent")
+	}
+	if before.SubscriptionQuotaRefreshDeductMultiplier != after.SubscriptionQuotaRefreshDeductMultiplier {
+		changed = append(changed, "subscription_quota_refresh_deduct_multiplier")
 	}
 	if before.RiskControlEnabled != after.RiskControlEnabled {
 		changed = append(changed, "risk_control_enabled")

@@ -350,6 +350,7 @@ export default {
     announcements: '公告',
     apiKeys: 'API 密钥',
     usage: '使用记录',
+    leaderboard: '用量排行',
     redeem: '兑换',
     affiliate: '邀请返利',
     affiliateManagement: '邀请返利',
@@ -5526,6 +5527,22 @@ export default {
           enabled: '启用可用渠道',
           enabledHint: '关闭后用户端侧边栏入口隐藏，接口返回空数组。',
         },
+        userLeaderboard: {
+          title: '用户用量排行榜',
+          description: '向用户展示站内 Token、请求和消费排行，适合做用量激励和活跃度展示。默认关闭。',
+          enabled: '启用用户排行榜',
+          enabledHint: '开启后用户端侧边栏显示用量排行入口，用户身份会脱敏展示。',
+        },
+        subscriptionQuotaRefresh: {
+          title: '订阅配额提前刷新',
+          description: '允许用户在额度接近用尽时，用剩余有效期换取当前日/周/月额度窗口重置。默认关闭。',
+          enabled: '启用配额提前刷新',
+          enabledHint: '开启后用户可在我的订阅页对达到阈值的额度窗口执行刷新。',
+          threshold: '触发阈值（%）',
+          thresholdHint: '用户已用额度达到该百分比后才显示刷新按钮。默认 90。',
+          multiplier: '扣除倍率',
+          multiplierHint: '扣除天数 = 窗口天数 × 倍率。日/周/月窗口分别按 1/7/30 天计算。',
+        },
         riskControl: {
           title: '风控中心',
           description: '启用内容审计菜单和全端点请求审核入口。默认关闭。',
@@ -6775,7 +6792,49 @@ export default {
     resetIn: '{time} 后重置',
     quotaEndsIn: '额度将在 {time} 后结束',
     windowNotActive: '等待首次使用',
-    usageOf: '已用 {used} / {limit}'
+    usageOf: '已用 {used} / {limit}',
+    refreshQuota: {
+      action: '刷新',
+      confirm: '确定刷新{window}额度吗？本次会从订阅有效期中扣除 {days} 天。',
+      success: '额度已刷新',
+      failed: '刷新额度失败'
+    }
+  },
+
+  leaderboard: {
+    title: '用量排行',
+    description: '查看站内用户在当前周期的 Token、请求和消费排名',
+    failedToLoad: '加载排行榜失败',
+    empty: '当前时间范围内暂无用量数据',
+    period: {
+      today: '今日',
+      week: '近 7 天',
+      month: '近 30 天'
+    },
+    sort: {
+      tokens: '按 Token',
+      actualCost: '按消费',
+      requests: '按请求'
+    },
+    stats: {
+      users: '参与用户',
+      requests: '总请求',
+      tokens: '总 Token',
+      actualCost: '总消费'
+    },
+    currentUser: {
+      title: '我的排名',
+      rank: '当前排名 #{rank}，指标值 {value}'
+    },
+    table: {
+      title: '排行榜',
+      rank: '排名',
+      user: '用户',
+      tokens: 'Token',
+      requests: '请求',
+      actualCost: '消费',
+      you: '我'
+    }
   },
 
   // Onboarding Tour

@@ -162,6 +162,34 @@ type UserSpendingRankingResponse struct {
 	TotalTokens     int64                     `json:"total_tokens"`
 }
 
+// UserLeaderboardItem represents a public, user-facing leaderboard row.
+type UserLeaderboardItem struct {
+	Rank          int64   `json:"rank"`
+	UserID        int64   `json:"-"`
+	Email         string  `json:"-"`
+	Username      string  `json:"-"`
+	DisplayName   string  `json:"display_name"`
+	IsCurrentUser bool    `json:"is_current_user"`
+	Requests      int64   `json:"requests"`
+	Tokens        int64   `json:"tokens"`
+	Cost          float64 `json:"cost"`
+	ActualCost    float64 `json:"actual_cost"`
+}
+
+// UserLeaderboardResponse represents public leaderboard rows plus range totals.
+type UserLeaderboardResponse struct {
+	Ranking         []UserLeaderboardItem `json:"ranking"`
+	CurrentUser     *UserLeaderboardItem  `json:"current_user,omitempty"`
+	TotalUsers      int64                 `json:"total_users"`
+	TotalRequests   int64                 `json:"total_requests"`
+	TotalTokens     int64                 `json:"total_tokens"`
+	TotalCost       float64               `json:"total_cost"`
+	TotalActualCost float64               `json:"total_actual_cost"`
+	SortBy          string                `json:"sort_by"`
+	StartDate       string                `json:"start_date"`
+	EndDate         string                `json:"end_date"`
+}
+
 // UserBreakdownItem represents per-user usage breakdown within a dimension (group, model, endpoint).
 type UserBreakdownItem struct {
 	UserID      int64   `json:"user_id"`
